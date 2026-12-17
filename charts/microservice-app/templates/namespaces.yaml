@@ -1,0 +1,13 @@
+{{- if .Values.namespaces.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.global.appNamespace }}
+  labels: { tier: application, part-of: microservice-app }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.global.dataNamespace }}
+  labels: { tier: data, part-of: microservice-app }
+{{- end }}

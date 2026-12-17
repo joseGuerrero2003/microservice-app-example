@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-api-config
+  namespace: {{ .Values.global.appNamespace }}
+data:
+  AUTH_API_PORT: "8081"
+  USERS_API_ADDRESS: {{ .Values.config.usersApiAddress | quote }}
+  ZIPKIN_URL: {{ .Values.global.zipkinUrl | quote }}

@@ -1,0 +1,51 @@
+apiVersion: v2
+name: microservice-app
+description: Umbrella Helm chart for microservice-app-example (Kubernetes deployment, Phases 1-8)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - microservices
+  - kubernetes
+  - helm
+home: https://github.com/joseGuerrero2003/microservice-app-example
+sources:
+  - https://github.com/joseGuerrero2003/microservice-app-example
+maintainers:
+  - name: Jose Guerrero
+    url: https://github.com/joseGuerrero2003
+
+# Subcharts (capa app + capa datos). Cada uno se puede habilitar/deshabilitar.
+dependencies:
+  - name: redis
+    version: 1.0.0
+    repository: "file://./charts/redis"
+    condition: redis.enabled
+  - name: postgres
+    version: 1.0.0
+    repository: "file://./charts/postgres"
+    condition: postgres.enabled
+  - name: users-api
+    version: 1.0.0
+    repository: "file://./charts/users-api"
+    condition: users-api.enabled
+  - name: auth-api
+    version: 1.0.0
+    repository: "file://./charts/auth-api"
+    condition: auth-api.enabled
+  - name: todos-api
+    version: 1.0.0
+    repository: "file://./charts/todos-api"
+    condition: todos-api.enabled
+  - name: log-message-processor
+    version: 1.0.0
+    repository: "file://./charts/log-message-processor"
+    condition: log-message-processor.enabled
+  - name: frontend
+    version: 1.0.0
+    repository: "file://./charts/frontend"
+    condition: frontend.enabled
+  - name: zipkin
+    version: 1.0.0
+    repository: "file://./charts/zipkin"
+    condition: zipkin.enabled

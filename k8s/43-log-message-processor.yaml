@@ -1,0 +1,39 @@
+# Worker (consumidor de la cola Redis). No expone puerto -> sin Service.
+# Replicas: 1 (varias replicas duplicarian el procesamiento del pub/sub).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-message-processor
+  namespace: microservices
+  labels: { app: log-message-processor, tier: application }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: log-message-processor }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: log-message-processor, tier: application }
+    spec:
+      containers:
+        - name: log-message-processor
+          image: msa/log-message-processor:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: log-processor-config }
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: REDIS_PASSWORD }
+          # Worker sin puerto HTTP: liveness por presencia del proceso main.py.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pgrep -f main.py >/dev/null"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }

@@ -1,0 +1,41 @@
+# Ingress como gateway de la aplicacion. Enrutamiento por path hacia 3 Services:
+#   /login -> auth-api   |   /todos -> todos-api   |   / (SPA+assets) -> frontend
+# Demuestra el Ingress como puerta de entrada unica (un solo host, varios backends).
+# El Ingress controller (ingress-nginx) ya viene habilitado por el addon de minikube.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: microservice-app
+  namespace: microservices
+  labels:
+    part-of: microservice-app
+  annotations:
+    # La app sirve HTTP en local; el TLS automatico llega en la fase de Cert-Manager.
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: todos.local
+      http:
+        paths:
+          - path: /login
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-api
+                port:
+                  number: 8081
+          - path: /todos
+            pathType: Prefix
+            backend:
+              service:
+                name: todos-api
+                port:
+                  number: 8082
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 8080

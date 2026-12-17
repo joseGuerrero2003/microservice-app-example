@@ -1,0 +1,7 @@
+apiVersion: v2
+name: users-api
+description: users-api (Spring Boot) - perfiles de usuario sobre PostgreSQL
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+

@@ -12,26 +12,29 @@ const {HttpLogger} = require('zipkin-transport-http');
 const zipkinMiddleware = require('zipkin-instrumentation-express').expressMiddleware;
 
 const logChannel = process.env.REDIS_CHANNEL || 'log_channel';
-const redisClient = require("redis").createClient({
+// TLS configurable por entorno: desactivado en local, activable en prod (REDIS_TLS=true)
+const redisUseTls = (process.env.REDIS_TLS || 'false').toLowerCase() === 'true';
+const redisOptions = {
   host: process.env.REDIS_HOST || 'localhost',
   port: process.env.REDIS_PORT || 6379,
-  password: process.env.REDIS_PASSWORD || '',
-  tls:{
-    rejectedUnauthorized: true
-  },
   retry_strategy: function (options) {
-      if (options.error && options.error.code === 'ECONNREFUSED') {
-          return new Error('The server refused the connection');
-      }
-      if (options.total_retry_time > 1000 * 60 * 60) {
-          return new Error('Retry time exhausted');
-      }
-      if (options.attempt > 10) {
-          console.log('reattemtping to connect to redis, attempt #' + options.attempt)
-          return undefined;
-      }
-      return Math.min(options.attempt * 100, 2000);
-  }        
+      // Redis es ahora el almacen de TODOs: reconectar SIEMPRE con backoff.
+      // Devolver un Error o undefined haria que node_redis abandone la reconexion;
+      // los comandos emitidos mientras reconecta se encolan (offline queue) y se
+      // ejecutan al volver. Resiliencia necesaria ante reinicios de Redis y en Kubernetes.
+      return Math.min(options.attempt * 100, 3000);
+  }
+};
+// Solo enviar AUTH si hay password (Redis local corre sin auth)
+if (process.env.REDIS_PASSWORD) {
+  redisOptions.password = process.env.REDIS_PASSWORD;
+}
+if (redisUseTls) {
+  redisOptions.tls = { rejectUnauthorized: true };
+}
+const redisClient = require("redis").createClient(redisOptions);
+redisClient.on('error', function (err) {
+  console.error('Redis error:', err.message);
 });
 const port = process.env.TODO_API_PORT || 8082
 const jwtSecret = process.env.JWT_SECRET || "foo"

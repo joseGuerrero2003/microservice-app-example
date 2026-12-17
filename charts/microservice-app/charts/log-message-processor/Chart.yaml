@@ -1,0 +1,14 @@
+apiVersion: v2
+name: log-message-processor
+description: Log message processor worker (consumes Redis pub/sub)
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+keywords:
+  - log-processor
+  - worker
+  - redis
+home: https://github.com/joseGuerrero2003/microservice-app-example
+sources:
+  - https://github.com/joseGuerrero2003/microservice-app-example
+

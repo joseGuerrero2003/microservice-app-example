@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zipkin
+  namespace: microservices
+  labels: { app: zipkin, tier: observability }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: zipkin }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: zipkin, tier: observability }
+    spec:
+      containers:
+        - name: zipkin
+          image: msa/zipkin:local
+          imagePullPolicy: IfNotPresent
+          env:
+            # JVM container-aware: cap de heap dentro del limite de 512Mi.
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx256m -Xms128m"
+          ports:
+            - containerPort: 9411
+          startupProbe:
+            httpGet: { path: /health, port: 9411 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 48        # ~240s de margen para la JVM de Zipkin
+          readinessProbe:
+            httpGet: { path: /health, port: 9411 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 9411 }
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zipkin
+  namespace: microservices
+  labels: { app: zipkin }
+spec:
+  selector: { app: zipkin }
+  ports:
+    - port: 9411
+      targetPort: 9411

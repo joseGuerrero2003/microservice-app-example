@@ -1,7 +1,14 @@
 FROM node:16-alpine
 
 WORKDIR /usr/src/app
-EXPOSE 8082
+
+# Instala solo dependencias de produccion (sin nodemon)
+COPY package*.json ./
+RUN npm install --production
+
 COPY . .
-RUN npm install
-CMD ["npm","start"]
+
+EXPOSE 8082
+
+# Arranque directo con node (nodemon es solo para desarrollo)
+CMD ["node", "server.js"]

@@ -1,0 +1,15 @@
+# Defaults standalone (el umbrella propaga global.*)
+global:
+  dataNamespace: data
+  dbSecretName: db-secrets
+enabled: true
+image:
+  repository: msa/redis
+  tag: local
+  pullPolicy: IfNotPresent
+persistence:
+  size: 1Gi
+  storageClass: ""      # "" => StorageClass por defecto del cluster
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 200m, memory: 128Mi }

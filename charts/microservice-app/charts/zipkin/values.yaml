@@ -1,0 +1,24 @@
+global:
+  appNamespace: microservices
+
+enabled: true
+replicaCount: 1
+
+image:
+  repository: msa
+  tag: local
+  pullPolicy: IfNotPresent
+
+port: 9411
+
+java:
+  heapMin: 128m
+  heapMax: 256m
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

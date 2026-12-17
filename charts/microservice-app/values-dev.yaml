@@ -1,0 +1,28 @@
+# values-dev.yaml - DEV environment overrides
+# Uso: helm install microservice-app charts/microservice-app/ -f values-dev.yaml
+# (o heredada por defecto de values.yaml)
+
+image:
+  repository: msa
+  tag: local
+
+# Incrementar maxReplicas en dev para testear escalado
+frontend:
+  hpa:
+    maxReplicas: 5
+
+auth-api:
+  hpa:
+    maxReplicas: 5
+
+todos-api:
+  hpa:
+    maxReplicas: 6
+
+users-api:
+  hpa:
+    maxReplicas: 3
+
+# Ingress local
+ingress:
+  host: todos.local

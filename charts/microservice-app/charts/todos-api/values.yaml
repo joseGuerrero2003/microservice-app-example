@@ -1,0 +1,23 @@
+global:
+  appNamespace: microservices
+  appSecretName: app-secrets
+  zipkinUrl: "http://zipkin:9411/api/v2/spans"
+  redisHost: "redis.data"
+enabled: true
+image:
+  repository: msa/todos-api
+  tag: local
+  pullPolicy: IfNotPresent
+replicas: 1
+config:
+  redisPort: "6379"
+  redisChannel: "log_channel"
+  redisTls: "false"
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 300m, memory: 128Mi }
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPU: 70

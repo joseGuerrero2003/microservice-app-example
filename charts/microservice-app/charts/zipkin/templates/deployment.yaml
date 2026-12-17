@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zipkin
+  namespace: {{ .Values.global.appNamespace }}
+  labels: { app: zipkin, tier: observability }
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: { app: zipkin }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: zipkin, tier: observability }
+    spec:
+      containers:
+        - name: zipkin
+          image: "{{ .Values.image.repository }}/zipkin:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx{{ .Values.java.heapMax }} -Xms{{ .Values.java.heapMin }}"
+          ports:
+            - containerPort: {{ .Values.port }}
+          startupProbe:
+            httpGet: { path: /health, port: {{ .Values.port }} }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 48
+          readinessProbe:
+            httpGet: { path: /health, port: {{ .Values.port }} }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: {{ .Values.port }} }
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

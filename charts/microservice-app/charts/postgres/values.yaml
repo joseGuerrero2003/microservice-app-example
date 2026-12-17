@@ -1,0 +1,17 @@
+global:
+  dataNamespace: data
+  dbSecretName: db-secrets
+enabled: true
+image:
+  repository: postgres
+  tag: 16-alpine
+  pullPolicy: IfNotPresent
+config:
+  db: usersdb
+  user: users
+persistence:
+  size: 2Gi
+  storageClass: ""
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 256Mi }

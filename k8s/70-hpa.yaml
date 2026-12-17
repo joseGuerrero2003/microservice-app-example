@@ -1,0 +1,65 @@
+# HorizontalPodAutoscaler para los 4 servicios stateless.
+# Requiere metrics-server (addon) y resources.requests (Fase 7) para calcular utilizacion.
+# NO se ponen HPA en: redis/postgres (stateful), log-message-processor (worker pub/sub:
+# varias replicas duplicarian el procesamiento), zipkin (singleton de demo).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend
+  namespace: microservices
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: frontend }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: auth-api
+  namespace: microservices
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: auth-api }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: todos-api
+  namespace: microservices
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: todos-api }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: users-api
+  namespace: microservices
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: users-api }
+  minReplicas: 2
+  # Servicio Java pesado: max conservador en minikube de 1 nodo (varias JVM
+  # arrancando a la vez saturan el control plane). En cloud (mas nodos) subir el max.
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 75 }

@@ -1,0 +1,22 @@
+# Entorno local (contiene valores de desarrollo, nunca commitear)
+.env
+
+# Archivos de secrets para crear Secrets de Kubernetes en local (nunca commitear)
+k8s/*.secret.env
+
+# Node
+**/node_modules/
+npm-debug.log*
+
+# Build artifacts
+frontend/dist/
+users-api/target/
+**/*.class
+
+# Go
+auth-api/auth-api
+auth-api/main
+
+# OS / editor
+.DS_Store
+Thumbs.db

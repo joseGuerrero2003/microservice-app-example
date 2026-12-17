@@ -1,0 +1,106 @@
+# values-prod.yaml - PRODUCTION environment overrides
+# Uso: helm install microservice-app charts/microservice-app/ -f values-prod.yaml
+
+# Producción: usar tags versionados (no :local)
+image:
+  repository: microservice-app-registry
+  tag: "v1.0.0"
+
+# Namespaces: probablemente ya existen en prod
+namespaces:
+  create: false
+
+# Incrementar replicas iniciales y maxReplicas
+frontend:
+  replicaCount: 2
+  hpa:
+    minReplicas: 2
+    maxReplicas: 10
+
+auth-api:
+  replicaCount: 2
+  hpa:
+    minReplicas: 2
+    maxReplicas: 10
+
+todos-api:
+  replicaCount: 2
+  hpa:
+    minReplicas: 2
+    maxReplicas: 15
+
+users-api:
+  replicaCount: 2
+  hpa:
+    minReplicas: 2
+    maxReplicas: 8
+
+# Aumentar persistencia
+redis:
+  persistence:
+    size: 10Gi
+    storageClass: fast-ssd
+
+postgres:
+  persistence:
+    size: 50Gi
+    storageClass: fast-ssd
+
+# Ingress con hostname real
+ingress:
+  host: todos-api.example.com
+
+# Recursos más generosos
+frontend:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+auth-api:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+todos-api:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+
+users-api:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 1Gi
+
+log-message-processor:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+zipkin:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 1Gi

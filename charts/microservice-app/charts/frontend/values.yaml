@@ -1,0 +1,16 @@
+global:
+  appNamespace: microservices
+enabled: true
+image:
+  repository: msa/frontend
+  tag: local
+  pullPolicy: IfNotPresent
+replicas: 1
+resources:
+  requests: { cpu: 25m, memory: 32Mi }
+  limits: { cpu: 100m, memory: 64Mi }
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 70

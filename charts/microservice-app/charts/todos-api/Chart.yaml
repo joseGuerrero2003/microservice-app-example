@@ -1,0 +1,7 @@
+apiVersion: v2
+name: todos-api
+description: todos-api (Node/Express) - CRUD de TODOs sobre Redis
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+

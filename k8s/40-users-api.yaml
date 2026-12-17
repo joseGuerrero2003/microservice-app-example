@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users-api
+  namespace: microservices
+  labels: { app: users-api, tier: application }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: users-api }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: users-api, tier: application }
+    spec:
+      containers:
+        - name: users-api
+          image: msa/users-api:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef: { name: users-api-config }
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: JWT_SECRET }
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: POSTGRES_PASSWORD }
+            # Java 8 no respeta el limite de cgroup por defecto -> capamos el heap
+            # para que el contenedor sea container-aware, arranque rapido y no haya OOM.
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx256m -Xms128m"
+          # startupProbe: protege el arranque lento de la JVM (cold start ~83s).
+          # Hasta que pase, readiness/liveness no actuan -> evita que el liveness
+          # mate el pod durante el boot (problema real visto en el arranque en frio).
+          startupProbe:
+            tcpSocket: { port: 8083 }
+            periodSeconds: 5
+            timeoutSeconds: 3           # tolera latencia del probe bajo contencion de CPU
+            failureThreshold: 60        # ~300s: cubre el cold start incluso con 2 JVM en surge
+          readinessProbe:
+            tcpSocket: { port: 8083 }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 8083 }
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "200m", memory: "300Mi" }
+            limits: { cpu: "750m", memory: "600Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-api
+  namespace: microservices
+  labels: { app: users-api }
+spec:
+  selector: { app: users-api }
+  ports:
+    - port: 8083
+      targetPort: 8083

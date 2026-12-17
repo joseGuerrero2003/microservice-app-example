@@ -15,8 +15,10 @@ def log_message(message):
 if __name__ == '__main__':
     redis_host = os.environ['REDIS_HOST']
     redis_port = int(os.environ['REDIS_PORT'])
-    redis_password = os.environ['REDIS_PASSWORD']
+    redis_password = os.environ.get('REDIS_PASSWORD', '')
     redis_channel = os.environ['REDIS_CHANNEL']
+    # TLS configurable por entorno: desactivado en local, activable en prod (REDIS_TLS=true)
+    redis_use_tls = os.environ.get('REDIS_TLS', 'false').lower() == 'true'
     zipkin_url = os.environ['ZIPKIN_URL'] if 'ZIPKIN_URL' in os.environ else ''
     def http_transport(encoded_span):
         requests.post(
@@ -25,11 +27,18 @@ if __name__ == '__main__':
             headers={'Content-Type': 'application/x-thrift'},
         )
 
-    pubsub = redis.Redis(host=redis_host, port=redis_port, password=redis_password, ssl=True, decode_responses=True, db=0).pubsub()
+    pubsub = redis.Redis(host=redis_host, port=redis_port, password=redis_password, ssl=redis_use_tls, decode_responses=True, db=0).pubsub()
     pubsub.subscribe([redis_channel])
     for item in pubsub.listen():
+        # Ignorar confirmaciones de subscribe/unsubscribe (data no es un mensaje)
+        if item['type'] != 'message':
+            continue
         try:
-            message = json.loads(str(item['data'].decode("utf-8")))
+            data = item['data']
+            # Compatibilidad: con decode_responses=True ya es str; si es bytes, decodificar
+            if isinstance(data, bytes):
+                data = data.decode("utf-8")
+            message = json.loads(data)
         except Exception as e:
             log_message(e)
             continue

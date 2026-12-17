@@ -1,0 +1,56 @@
+# Configuracion NO sensible. Los valores sensibles (JWT_SECRET, POSTGRES_PASSWORD)
+# van en Secrets (Fase 4), referenciados por separado en cada Deployment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auth-api-config
+  namespace: microservices
+data:
+  AUTH_API_PORT: "8081"
+  USERS_API_ADDRESS: "http://users-api:8083"
+  ZIPKIN_URL: "http://zipkin:9411/api/v2/spans"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todos-api-config
+  namespace: microservices
+data:
+  TODO_API_PORT: "8082"
+  REDIS_HOST: "redis.data"        # DNS cross-namespace: <service>.<namespace>
+  REDIS_PORT: "6379"
+  REDIS_CHANNEL: "log_channel"
+  REDIS_TLS: "false"
+  ZIPKIN_URL: "http://zipkin:9411/api/v2/spans"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-api-config
+  namespace: microservices
+data:
+  SERVER_PORT: "8083"
+  SPRING_ZIPKIN_BASEURL: "http://zipkin:9411/"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres.data:5432/usersdb"
+  SPRING_DATASOURCE_USERNAME: "users"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-processor-config
+  namespace: microservices
+data:
+  REDIS_HOST: "redis.data"
+  REDIS_PORT: "6379"
+  REDIS_CHANNEL: "log_channel"
+  REDIS_TLS: "false"
+  ZIPKIN_URL: ""
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: data
+data:
+  POSTGRES_DB: "usersdb"
+  POSTGRES_USER: "users"

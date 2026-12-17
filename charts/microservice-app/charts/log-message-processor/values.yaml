@@ -1,0 +1,26 @@
+global:
+  appNamespace: microservices
+  appSecretName: app-secrets
+  redisHost: redis.data
+
+enabled: true
+replicaCount: 1
+
+image:
+  repository: msa
+  tag: local
+  pullPolicy: IfNotPresent
+
+redis:
+  host: redis.data
+  port: 6379
+  channel: log_channel
+  tls: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

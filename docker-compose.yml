@@ -1,0 +1,142 @@
+services:
+  # ---------- Infraestructura ----------
+  zipkin:
+    build: ./zipkin
+    image: msa/zipkin:local
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9411/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [msa]
+
+  redis:
+    build: ./redis
+    image: msa/redis:local
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [msa]
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [msa]
+
+  # ---------- Microservicios ----------
+  users-api:
+    build: ./users-api
+    image: msa/users-api:local
+    container_name: users-api
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      SERVER_PORT: "8083"
+      SPRING_ZIPKIN_BASEURL: http://zipkin:9411/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      zipkin:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks: [msa]
+
+  auth-api:
+    build: ./auth-api
+    image: msa/auth-api:local
+    container_name: auth-api
+    ports:
+      - "8081:8081"
+    environment:
+      AUTH_API_PORT: "8081"
+      USERS_API_ADDRESS: http://users-api:8083
+      JWT_SECRET: ${JWT_SECRET}
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      - users-api
+      - zipkin
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [msa]
+
+  todos-api:
+    build: ./todos-api
+    image: msa/todos-api:local
+    container_name: todos-api
+    ports:
+      - "8082:8082"
+    environment:
+      TODO_API_PORT: "8082"
+      JWT_SECRET: ${JWT_SECRET}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_CHANNEL: ${REDIS_CHANNEL}
+      REDIS_TLS: ${REDIS_TLS}
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      redis:
+        condition: service_healthy
+      zipkin:
+        condition: service_healthy
+    networks: [msa]
+
+  log-message-processor:
+    build: ./log-message-processor
+    image: msa/log-message-processor:local
+    container_name: log-message-processor
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_CHANNEL: ${REDIS_CHANNEL}
+      REDIS_TLS: ${REDIS_TLS}
+      ZIPKIN_URL: ""
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [msa]
+
+  frontend:
+    build: ./frontend
+    image: msa/frontend:local
+    container_name: frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - auth-api
+      - todos-api
+    networks: [msa]
+
+networks:
+  msa:
+    driver: bridge
+
+volumes:
+  redis-data:
+  postgres-data:

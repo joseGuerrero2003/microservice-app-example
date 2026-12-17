@@ -1,0 +1,588 @@
+# FASE 9 - NetworkPolicies
+# Default-deny model + explicit allow rules
+# Seguridad por defecto: denegar todo, permitir solo lo necesario
+
+---
+# DEFAULT-DENY POLICIES PER NAMESPACE
+# =====================================
+
+# Application namespace: default-deny ingress and egress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: security
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: security
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+
+---
+# Data namespace: default-deny ingress and egress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: data
+  labels:
+    phase: "9-networkpolicies"
+    tier: security
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: data
+  labels:
+    phase: "9-networkpolicies"
+    tier: security
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+
+---
+# ALLOW RULES - microservices namespace
+# =====================================
+
+# FRONTEND: allow ingress from Ingress controller + allow egress to auth-api, todos-api, zipkin, DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: application
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From ingress controller
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+  # Internal pod-to-pod
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 3000
+  egress:
+  # To auth-api (port 8081)
+  - to:
+    - podSelector:
+        matchLabels:
+          app: auth-api
+    ports:
+    - protocol: TCP
+      port: 8081
+  # To todos-api (port 3001)
+  - to:
+    - podSelector:
+        matchLabels:
+          app: todos-api
+    ports:
+    - protocol: TCP
+      port: 3001
+  # To zipkin (port 9411) - tracing
+  - to:
+    - podSelector:
+        matchLabels:
+          app: zipkin
+    ports:
+    - protocol: TCP
+      port: 9411
+  # DNS to kube-dns in kube-system
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+  # EXPLICIT DENY: frontend CANNOT reach redis or postgres (already blocked by default-deny, but documented)
+
+---
+# AUTH-API: allow ingress from frontend + allow egress to users-api, zipkin, DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: auth-api-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: application
+spec:
+  podSelector:
+    matchLabels:
+      app: auth-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From frontend
+  - from:
+    - podSelector:
+        matchLabels:
+          app: frontend
+    ports:
+    - protocol: TCP
+      port: 8081
+  # From ingress controller
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 8081
+  egress:
+  # To users-api (port 8080)
+  - to:
+    - podSelector:
+        matchLabels:
+          app: users-api
+    ports:
+    - protocol: TCP
+      port: 8080
+  # To zipkin (port 9411) - tracing
+  - to:
+    - podSelector:
+        matchLabels:
+          app: zipkin
+    ports:
+    - protocol: TCP
+      port: 9411
+  # DNS to kube-dns
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+  # EXPLICIT DENY: auth-api CANNOT reach redis or postgres
+
+---
+# TODOS-API: allow ingress from frontend + allow egress to redis, zipkin, DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: todos-api-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: application
+spec:
+  podSelector:
+    matchLabels:
+      app: todos-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From frontend
+  - from:
+    - podSelector:
+        matchLabels:
+          app: frontend
+    ports:
+    - protocol: TCP
+      port: 3001
+  # From ingress controller
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 3001
+  egress:
+  # To redis (port 6379) in data namespace
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: data
+      podSelector:
+        matchLabels:
+          app: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+  # To zipkin (port 9411) - tracing
+  - to:
+    - podSelector:
+        matchLabels:
+          app: zipkin
+    ports:
+    - protocol: TCP
+      port: 9411
+  # DNS to kube-dns
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+  # EXPLICIT DENY: todos-api CANNOT reach users-api or postgres
+
+---
+# USERS-API: allow ingress from auth-api + allow egress to postgres, zipkin, DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: users-api-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: application
+spec:
+  podSelector:
+    matchLabels:
+      app: users-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From auth-api
+  - from:
+    - podSelector:
+        matchLabels:
+          app: auth-api
+    ports:
+    - protocol: TCP
+      port: 8080
+  # From ingress controller (no direct ingress, but allow for debugging)
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  # To postgres (port 5432) in data namespace
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: data
+      podSelector:
+        matchLabels:
+          app: postgres
+    ports:
+    - protocol: TCP
+      port: 5432
+  # To zipkin (port 9411) - tracing
+  - to:
+    - podSelector:
+        matchLabels:
+          app: zipkin
+    ports:
+    - protocol: TCP
+      port: 9411
+  # DNS to kube-dns
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# LOG-MESSAGE-PROCESSOR: allow egress to redis, zipkin, DNS (no ingress needed)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: log-processor-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: application
+spec:
+  podSelector:
+    matchLabels:
+      app: log-message-processor
+  policyTypes:
+  - Egress
+  egress:
+  # To redis (port 6379) in data namespace
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: data
+      podSelector:
+        matchLabels:
+          app: redis
+    ports:
+    - protocol: TCP
+      port: 6379
+  # To zipkin (port 9411) - tracing
+  - to:
+    - podSelector:
+        matchLabels:
+          app: zipkin
+    ports:
+    - protocol: TCP
+      port: 9411
+  # DNS to kube-dns
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# ZIPKIN: allow ingress from all apps (tracing)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zipkin-allow
+  namespace: microservices
+  labels:
+    phase: "9-networkpolicies"
+    tier: observability
+spec:
+  podSelector:
+    matchLabels:
+      app: zipkin
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From all pods in microservices namespace
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 9411
+  # From ingress controller
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 9411
+  egress:
+  # DNS only
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# ALLOW RULES - data namespace
+# ============================
+
+# REDIS: allow ingress from microservices (todos-api, log-processor)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-allow
+  namespace: data
+  labels:
+    phase: "9-networkpolicies"
+    tier: storage
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From todos-api in microservices namespace
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: microservices
+      podSelector:
+        matchLabels:
+          app: todos-api
+    ports:
+    - protocol: TCP
+      port: 6379
+  # From log-message-processor in microservices namespace
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: microservices
+      podSelector:
+        matchLabels:
+          app: log-message-processor
+    ports:
+    - protocol: TCP
+      port: 6379
+  # EXPLICIT DENY: frontend, auth-api cannot access redis (already blocked by default-deny)
+  egress:
+  # Allow DNS only
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# POSTGRES: allow ingress only from users-api
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-allow
+  namespace: data
+  labels:
+    phase: "9-networkpolicies"
+    tier: storage
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From users-api in microservices namespace
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: microservices
+      podSelector:
+        matchLabels:
+          app: users-api
+    ports:
+    - protocol: TCP
+      port: 5432
+  # EXPLICIT DENY: frontend, auth-api, todos-api CANNOT access postgres
+  egress:
+  # Allow DNS only
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# kube-system namespace: allow CoreDNS to respond
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: coredns-allow
+  namespace: kube-system
+  labels:
+    phase: "9-networkpolicies"
+    tier: infrastructure
+spec:
+  podSelector:
+    matchLabels:
+      k8s-app: kube-dns
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # DNS queries from all namespaces
+  - from:
+    - namespaceSelector: {}
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  egress:
+  # Allow all egress (DNS needs to resolve external names)
+  - to:
+    - namespaceSelector: {}
+  # Allow egress to external (if needed)
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+
+---
+# Ingress-nginx namespace: allow ingress controller
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-controller-allow
+  namespace: ingress-nginx
+  labels:
+    phase: "9-networkpolicies"
+    tier: infrastructure
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ingress-nginx
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # From external (pod network)
+  - from:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+    ports:
+    - protocol: TCP
+      port: 80
+    - protocol: TCP
+      port: 443
+  egress:
+  # To microservices namespace
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: microservices
+    ports:
+    - protocol: TCP
+      port: 3000
+    - protocol: TCP
+      port: 3001
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 8081
+  # DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53

@@ -1,0 +1,7 @@
+apiVersion: v2
+name: frontend
+description: frontend (Vue + nginx) - UI y reverse proxy
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+

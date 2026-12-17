@@ -1,0 +1,22 @@
+global:
+  appNamespace: microservices
+  appSecretName: app-secrets
+  zipkinBaseUrl: "http://zipkin:9411/"
+enabled: true
+image:
+  repository: msa/users-api
+  tag: local
+  pullPolicy: IfNotPresent
+replicas: 1
+javaOpts: "-Xmx256m -Xms128m"
+config:
+  datasourceUrl: "jdbc:postgresql://postgres.data:5432/usersdb"
+  datasourceUsername: users
+resources:
+  requests: { cpu: 200m, memory: 300Mi }
+  limits: { cpu: 750m, memory: 600Mi }
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+  targetCPU: 75

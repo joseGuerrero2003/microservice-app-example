@@ -1,0 +1,208 @@
+# ===== Valores GLOBALES (propagados a todos los subcharts) =====
+global:
+  appNamespace: microservices
+  dataNamespace: data
+  appSecretName: app-secrets       # consumido por auth/todos/users/log-proc
+  dbSecretName: db-secrets         # consumido por redis/postgres
+  zipkinUrl: "http://zipkin:9411/api/v2/spans"
+  zipkinBaseUrl: "http://zipkin:9411/"
+  redisHost: "redis.data"
+  postgresHost: "postgres.data"
+  imagePullPolicy: IfNotPresent
+
+# ===== Recursos a nivel umbrella =====
+namespaces:
+  create: true
+
+ingress:
+  enabled: true
+  className: nginx
+  host: todos.local
+
+# Secrets: por defecto NO los crea Helm (se crean fuera, sin valores en git).
+# Para que Helm los cree: --set secrets.create=true y pasar los valores por -f gitignored.
+secrets:
+  create: false
+  app: {}      # JWT_SECRET, POSTGRES_PASSWORD, REDIS_PASSWORD
+  db: {}       # POSTGRES_PASSWORD, REDIS_PASSWORD
+
+# ===== Image Registry & Tag (global defaults) =====
+image:
+  repository: msa
+  tag: local
+
+# ===== REDIS =====
+redis:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 6379
+  persistence:
+    size: 1Gi
+    storageClass: standard
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ===== POSTGRESQL =====
+postgres:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: postgres
+    tag: 16-alpine
+  port: 5432
+  database: usersdb
+  user: users
+  persistence:
+    size: 2Gi
+    storageClass: standard
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+# ===== FRONTEND =====
+frontend:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 8080
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+# ===== AUTH-API =====
+auth-api:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 8081
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 64Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+# ===== TODOS-API =====
+todos-api:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 8082
+  redis:
+    host: redis.data
+    port: 6379
+    channel: log_channel
+    tls: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 300m
+      memory: 128Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+# ===== USERS-API =====
+users-api:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 8083
+  postgres:
+    host: postgres.data
+    port: 5432
+    database: usersdb
+    user: users
+  java:
+    heapMin: 128m
+    heapMax: 256m
+  resources:
+    requests:
+      cpu: 200m
+      memory: 300Mi
+    limits:
+      cpu: 750m
+      memory: 600Mi
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 75
+
+# ===== LOG-MESSAGE-PROCESSOR =====
+log-message-processor:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  redis:
+    host: redis.data
+    port: 6379
+    channel: log_channel
+    tls: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ===== ZIPKIN =====
+zipkin:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: msa
+    tag: local
+  port: 9411
+  java:
+    heapMin: 128m
+    heapMax: 256m
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

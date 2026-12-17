@@ -1,0 +1,20 @@
+global:
+  appNamespace: microservices
+  appSecretName: app-secrets
+  zipkinUrl: "http://zipkin:9411/api/v2/spans"
+enabled: true
+image:
+  repository: msa/auth-api
+  tag: local
+  pullPolicy: IfNotPresent
+replicas: 1
+config:
+  usersApiAddress: "http://users-api:8083"
+resources:
+  requests: { cpu: 50m, memory: 32Mi }
+  limits: { cpu: 200m, memory: 64Mi }
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPU: 70

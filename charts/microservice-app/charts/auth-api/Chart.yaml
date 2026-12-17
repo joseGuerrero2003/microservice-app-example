@@ -1,0 +1,7 @@
+apiVersion: v2
+name: auth-api
+description: auth-api (Go) - autenticacion y emision de JWT
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+

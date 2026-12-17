@@ -1,0 +1,19 @@
+# Estrategia de namespaces (Fase 3):
+#   microservices -> capa de aplicacion (frontend, auth, todos, users, log-proc, zipkin)
+#   data          -> capa de datos (redis, postgres)
+# Separar tiers facilita NetworkPolicies (Fase 7) y cuotas/RBAC por capa.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: microservices
+  labels:
+    tier: application
+    part-of: microservice-app
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data
+  labels:
+    tier: data
+    part-of: microservice-app

@@ -1,0 +1,66 @@
+# Redis como StatefulSet: identidad de red estable (redis-0) + PVC propio.
+# El PVC sobrevive a la recreacion del pod (a diferencia de emptyDir en Fase 3).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: data
+  labels: { app: redis, tier: data }
+spec:
+  serviceName: redis            # Service headless para identidad estable
+  replicas: 1
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis, tier: data }
+    spec:
+      containers:
+        - name: redis
+          image: msa/redis:local
+          imagePullPolicy: IfNotPresent
+          command: ["redis-server"]
+          args: ["--appendonly", "yes", "--requirepass", "$(REDIS_PASSWORD)"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-secrets, key: REDIS_PASSWORD }
+          ports:
+            - containerPort: 6379
+          volumeMounts:
+            - name: redis-data
+              mountPath: /data         # AOF persistido en el PVC
+          readinessProbe:
+            tcpSocket: { port: 6379 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 6379 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits: { cpu: "200m", memory: "128Mi" }
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: data
+  labels: { app: redis }
+spec:
+  clusterIP: None               # headless (requerido por StatefulSet)
+  selector: { app: redis }
+  ports:
+    - port: 6379
+      targetPort: 6379

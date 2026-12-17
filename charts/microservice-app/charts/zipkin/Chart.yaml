@@ -1,0 +1,14 @@
+apiVersion: v2
+name: zipkin
+description: Zipkin distributed tracing (observability singleton)
+type: application
+version: 1.0.0
+appversion: "1.0.0"
+keywords:
+  - zipkin
+  - tracing
+  - observability
+home: https://github.com/joseGuerrero2003/microservice-app-example
+sources:
+  - https://github.com/joseGuerrero2003/microservice-app-example
+

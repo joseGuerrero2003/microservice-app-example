@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-processor-config
+  namespace: {{ .Values.global.appNamespace }}
+data:
+  REDIS_HOST: {{ .Values.redis.host | quote }}
+  REDIS_PORT: {{ .Values.redis.port | quote }}
+  REDIS_CHANNEL: {{ .Values.redis.channel | quote }}
+  REDIS_TLS: {{ .Values.redis.tls | quote }}
+  ZIPKIN_URL: ""

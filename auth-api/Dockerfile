@@ -1,19 +1,20 @@
-FROM golang:alpine AS build
-WORKDIR /usr/src/app
+# ---------- Build stage ----------
+FROM golang:1.21-alpine AS build
+RUN apk add --no-cache git ca-certificates
+WORKDIR /src
 
+# Cache de dependencias: primero go.mod, luego el resto del codigo
+COPY go.mod ./
+RUN go mod download || true
 
-
-ENV GO111MODULE=on
-RUN go mod init github.com/bortizf/microservice-app-example/tree/master/auth-api
-RUN go clean -modcache
 COPY . .
-#copia los archivos de configuracion donde esta el archivo dockerfile (.go) al workdir despues de que esto quede copiado se inicializa
 RUN go mod tidy
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/auth-api .
 
-#RUN go mod download && go mod verify
+# ---------- Runtime stage ----------
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates wget
+WORKDIR /app
+COPY --from=build /out/auth-api .
 EXPOSE 8081
-
-RUN go build -v -o /usr/local/bin/app .
-#RUN go build -o /go/bin/myapp cmd/main.go
-
-CMD [ "app" ]
+CMD ["./auth-api"]

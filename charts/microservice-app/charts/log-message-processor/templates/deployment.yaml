@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-message-processor
+  namespace: {{ .Values.global.appNamespace }}
+  labels: { app: log-message-processor, tier: application }
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: { app: log-message-processor }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: log-message-processor, tier: application }
+    spec:
+      containers:
+        - name: log-message-processor
+          image: "{{ .Values.image.repository }}/log-message-processor:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef: { name: log-processor-config }
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.global.appSecretName }}, key: REDIS_PASSWORD }
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pgrep -f main.py >/dev/null"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
